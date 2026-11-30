@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Domáce práce</title>
+<meta name="theme-color" content="#2455c3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Domáce práce">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+  /* Layout: jednostĺpcová mobilná aplikácia, hore súhrn stavov, dole prepínač Úlohy / Kalendár. */
+  :root {
+    --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+    --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --bg: #edf1f0;
+    --surface: #fafcfb;
+    --ink: #15211f;
+    --muted: #55645f;
+    --line: #d3dcd9;
+    --accent: #2455c3;
+    --accent-ink: #ffffff;
+    --over: #b8301f;   --over-bg: #f8e1de;
+    --today: #a84a05;  --today-bg: #fbe6d3;
+    --soon: #7d5f00;   --soon-bg: #f6ecc4;
+    --ok: #26704a;     --ok-bg: #dcefe3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1514; --surface: #172120; --ink: #e6efec; --muted: #9bada8; --line: #2a3a37;
+      --accent: #86a9ff; --accent-ink: #0b1430;
+      --over: #ff8f82; --over-bg: #3d201d;
+      --today: #ffab68; --today-bg: #3d2813;
+      --soon: #e6c55a; --soon-bg: #372f10;
+      --ok: #72d19f; --ok-bg: #17301f;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1514; --surface: #172120; --ink: #e6efec; --muted: #9bada8; --line: #2a3a37;
+    --accent: #86a9ff; --accent-ink: #0b1430;
+    --over: #ff8f82; --over-bg: #3d201d;
+    --today: #ffab68; --today-bg: #3d2813;
+    --soon: #e6c55a; --soon-bg: #372f10;
+    --ok: #72d19f; --ok-bg: #17301f;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 16px/1.4 var(--body);
+    padding-block: 20px 110px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .app { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  .s-over  { --c: var(--over);  --cb: var(--over-bg); }
+  .s-today { --c: var(--today); --cb: var(--today-bg); }
+  .s-soon  { --c: var(--soon);  --cb: var(--soon-bg); }
+  .s-ok    { --c: var(--ok);    --cb: var(--ok-bg); }
+
+  /* Hlavička */
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .date { margin: 0 0 2px; color: var(--muted); font-size: 14px; text-transform: lowercase; letter-spacing: .01em; }
+  h1 { margin: 0; font: 700 30px/1.05 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+  .btn {
+    min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1.5px solid var(--line);
+    background: var(--surface); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.danger { color: var(--over); border-color: var(--over); background: transparent; }
+  .btn.danger.armed { background: var(--over); color: var(--surface); }
+
+  /* Súhrn stavov */
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .chip {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0;
+    padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); text-align: left;
+  }
+  .chip b { font: 700 24px/1 var(--display); color: var(--c); font-variant-numeric: tabular-nums; }
+  .chip span { font-size: 12px; color: var(--muted); line-height: 1.15; }
+  .chip[aria-pressed="true"] { background: var(--cb); border-color: var(--c); }
+  .chip[aria-pressed="true"] span { color: var(--c); font-weight: 600; }
+  @media (max-width: 359px) { .chips { grid-template-columns: repeat(2, 1fr); } }
+
+  /* Zoznam úloh */
+  .list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; padding: 12px 12px 12px 14px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; background: none; border: 0; padding: 0; }
+  .name { font-weight: 600; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+  .when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; color: var(--c); font-variant-numeric: tabular-nums; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .pill { background: var(--cb); color: var(--c); font-weight: 600; font-size: 12px; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .done { align-self: center; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  .done.strong { background: var(--accent); color: var(--accent-ink); border: 1.5px solid var(--accent); }
+  .done.soft { background: transparent; color: var(--accent); border: 1.5px solid var(--line); }
+  .snooze { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .snz-l { font-size: 13px; color: var(--muted); margin-right: 2px; }
+  .snz { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1.5px solid var(--line); background: transparent; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .empty { margin: 0; padding: 22px 16px; color: var(--muted); text-align: center; }
+  .sync { margin: 0; font-size: 12.5px; color: var(--muted); text-wrap: balance; }
+
+  /* Kalendár */
+  .cal-head { display: flex; align-items: center; gap: 8px; }
+  .cal-head h2 { flex: 1; margin: 0; font: 700 22px/1.1 var(--display); text-align: center; text-transform: capitalize; }
+  .icon-btn { width: 44px; height: 44px; padding: 0; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
+  .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .wd { text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--muted); padding-bottom: 2px; text-transform: uppercase; }
+  .cell {
+    min-height: 54px; padding: 5px 2px 4px; border-radius: 10px; border: 1.5px solid transparent; background: var(--surface);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px;
+  }
+  .cell.out { background: transparent; color: var(--muted); opacity: .6; }
+  .cell .num { font-weight: 600; font-size: 15px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-variant-numeric: tabular-nums; }
+  .cell.today .num { background: var(--accent); color: var(--accent-ink); }
+  .cell.sel { border-color: var(--ink); }
+  .dots { display: flex; gap: 3px; min-height: 8px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .dot.plan { background: transparent; border: 1.5px solid var(--muted); width: 8px; height: 8px; }
+  .dot.hist { background: var(--ok); opacity: .55; width: 6px; height: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .day { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .day h3 { margin: 0; font: 700 18px/1.2 var(--display); text-transform: lowercase; }
+  .day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .day li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+  .day li .l { min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+  .day .pill.plain { background: transparent; border: 1.5px solid var(--line); color: var(--muted); }
+
+  /* Spodný prepínač */
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; gap: 8px; background: var(--surface); border-top: 1.5px solid var(--line);
+    padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  .tabs .inner { width: 100%; max-width: 560px; margin: 0 auto; display: flex; gap: 8px; }
+  .tab { flex: 1; min-height: 46px; border-radius: 10px; border: 0; background: transparent; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .tab[aria-current="page"] { background: var(--bg); color: var(--ink); }
+
+  /* Oznam */
+  .toast-wrap { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 8; display: flex; justify-content: center; pointer-events: none; }
+  .toast { pointer-events: auto; max-width: 560px; width: 100%; display: flex; align-items: center; gap: 12px; justify-content: space-between; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 10px 10px 14px; font-size: 14.5px; }
+  .toast button { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1.5px solid currentColor; background: transparent; font-weight: 600; flex: none; }
+
+  /* Formulár */
+  .scrim { position: fixed; inset: 0; z-index: 10; background: rgba(8, 14, 13, .55); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet {
+    width: 100%; max-width: 560px; max-height: 92dvh; overflow: auto; background: var(--surface); border-radius: 18px 18px 0 0;
+    padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .sheet h2 { margin: 0; font: 700 22px/1.1 var(--display); }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field label, .field .lbl { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  .field input, .field select { min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); width: 100%; }
+  .every { display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
+  .hint { margin: 0; font-size: 13px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions .grow { flex: 1; }
+  .err { margin: 0; color: var(--over); font-size: 14px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <p class="date" id="todayLabel"></p>
+      <h1>Domáce práce</h1>
+    </div>
+    <button class="btn primary" id="addBtn" type="button">+ Nová úloha</button>
+  </header>
+
+  <main id="viewTasks">
+    <div class="chips" id="chips" style="margin-bottom:14px"></div>
+    <ul class="list" id="list"></ul>
+    <p class="sync" id="sync" style="margin-top:12px"></p>
+  </main>
+
+  <main id="viewCal" hidden>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="cal-head">
+        <button class="icon-btn" id="prevM" type="button" aria-label="Predchádzajúci mesiac">
+          <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <h2 id="monthTitle"></h2>
+        <button class="icon-btn" id="nextM" type="button" aria-label="Nasledujúci mesiac">
+          <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn" id="todayBtn" type="button">Dnes</button>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="legend" id="legend">
+        <span><i class="dot s-over" style="display:inline-block"></i>termín</span>
+        <span><i class="dot plan" style="display:inline-block"></i>plánované (odhad)</span>
+        <span><i class="dot hist" style="display:inline-block"></i>urobené</span>
+      </div>
+      <section class="day" id="day"></section>
+    </div>
+  </main>
+</div>
+
+<nav class="tabs" aria-label="Hlavná navigácia">
+  <div class="inner">
+    <button class="tab" id="tabTasks" type="button" aria-current="page">
+      <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h1.5M2.5 8h1.5M2.5 11.5h1.5M6.5 4.5h7M6.5 8h7M6.5 11.5h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      Úlohy
+    </button>
+    <button class="tab" id="tabCal" type="button">
+      <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      Kalendár
+    </button>
+  </div>
+</nav>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<div class="scrim" id="scrim" hidden>
+  <form class="sheet" id="form" novalidate role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">Nová úloha</h2>
+    <div class="field">
+      <label for="f-name">Názov</label>
+      <input id="f-name" type="text" maxlength="80" autocomplete="off" placeholder="napr. Umyť rúru">
+    </div>
+    <div class="field">
+      <span class="lbl">Opakovanie</span>
+      <div class="every">
+        <input id="f-every" type="number" inputmode="numeric" min="1" max="999" value="1" aria-label="Počet">
+        <select id="f-unit" aria-label="Jednotka">
+          <option value="d">dní</option>
+          <option value="w">týždňov</option>
+          <option value="m">mesiacov</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="f-due">Najbližší termín</label>
+      <input id="f-due" type="date">
+      <p class="hint">Po stlačení Hotovo sa ďalší termín prepočíta od dňa, keď úlohu urobíš.</p>
+    </div>
+    <p class="err" id="formErr" hidden></p>
+    <div class="actions">
+      <button class="btn primary grow" type="submit">Uložiť</button>
+      <button class="btn" id="cancelBtn" type="button">Zrušiť</button>
+      <button class="btn danger" id="delBtn" type="button" hidden>Zmazať</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var MONTHS = ['január','február','marec','apríl','máj','jún','júl','august','september','október','november','december'];
+  var MONTHS_GEN = ['januára','februára','marca','apríla','mája','júna','júla','augusta','septembra','októbra','novembra','decembra'];
+  var DAYS = ['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota'];
+  var DAYS_SHORT = ['ne','po','ut','st','št','pi','so'];
+  var WD = ['Po','Ut','St','Št','Pi','So','Ne'];
+  var LABEL = { over: 'Po termíne', today: 'Dnes', soon: 'Čoskoro', ok: 'V poriadku' };
+  var CHECK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function $(s) { return document.querySelector(s); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function fmt(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
+
+  /* ---------- dátumy (reťazce RRRR-MM-DD, miestny čas) ---------- */
+  function getToday() { var n = new Date(); return fmt(n.getFullYear(), n.getMonth() + 1, n.getDate()); }
+  function parse(s) { var p = s.split('-').map(Number); return { y: p[0], m: p[1], d: p[2] }; }
+  function dayNum(s) { var p = parse(s); return Math.round(Date.UTC(p.y, p.m - 1, p.d) / 86400000); }
+  function fromNum(n) { var dt = new Date(n * 86400000); return fmt(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()); }
+  function validDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || '') && fromNum(dayNum(s)) === s; }
+  function addInterval(s, n, u) {
+    if (u === 'd') return fromNum(dayNum(s) + n);
+    if (u === 'w') return fromNum(dayNum(s) + 7 * n);
+    var p = parse(s), t = p.y * 12 + (p.m - 1) + n, ny = Math.floor(t / 12), nm = t % 12;
+    var dim = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+    return fmt(ny, nm + 1, Math.min(p.d, dim));
+  }
+  function diff(s) { return dayNum(s) - dayNum(getToday()); }
+  function dow(s) { return new Date(dayNum(s) * 86400000).getUTCDay(); }
+  function shortDate(s) { var p = parse(s); return DAYS_SHORT[dow(s)] + ' ' + p.d + '. ' + p.m + '.'; }
+  function longDate(s) { var p = parse(s); return p.d + '. ' + MONTHS_GEN[p.m - 1] + ' ' + p.y; }
+
+  function rel(d) {
+    if (d === 0) return 'dnes';
+    if (d === 1) return 'zajtra';
+    if (d === -1) return 'včera';
+    if (d > 1) return 'o ' + d + (d <= 4 ? ' dni' : ' dní');
+    return 'pred ' + (-d) + ' dňami';
+  }
+  function everyLabel(n, u) {
+    var f = { d: ['deň', 'dni', 'dní'], w: ['týždeň', 'týždne', 'týždňov'], m: ['mesiac', 'mesiace', 'mesiacov'] }[u];
+    if (n === 1) return 'raz za ' + f[0];
+    return 'raz za ' + n + ' ' + (n >= 2 && n <= 4 ? f[1] : f[2]);
+  }
+  function approxDays(t) { return t.unit === 'd' ? t.every : t.unit === 'w' ? 7 * t.every : 30 * t.every; }
+  function statusOf(t) {
+    var d = diff(t.due);
+    if (d < 0) return 'over';
+    if (d === 0) return 'today';
+    return d <= (approxDays(t) <= 7 ? 2 : 7) ? 'soon' : 'ok';
+  }
+
+  /* ---------- údaje ---------- */
+  function newId() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function mk(name, every, unit, due) { return { id: newId(), name: name, every: every, unit: unit, due: due, last: null, history: [] }; }
+  function seedState() {
+    var t = getToday();
+    return { seeded: true, tasks: [
+      mk('Umyť rúru', 2, 'm', addInterval(t, 5, 'd')),
+      mk('Umyť sprchový kút', 1, 'w', t),
+      mk('Vymeniť filter na vysávači', 6, 'm', addInterval(t, 120, 'd')),
+      mk('Umyť balkón', 1, 'm', addInterval(t, -3, 'd')),
+      mk('Umyť okná', 4, 'm', addInterval(t, 40, 'd'))
+    ] };
+  }
+  function sanitize(o) {
+    var c = JSON.parse(JSON.stringify(o || {}));
+    c.tasks = (Array.isArray(c.tasks) ? c.tasks : []).filter(function (t) { return t && t.id && t.name && validDate(t.due); }).map(function (t) {
+      t.every = Math.max(1, parseInt(t.every, 10) || 1);
+      t.unit = ['d', 'w', 'm'].indexOf(t.unit) >= 0 ? t.unit : 'd';
+      t.history = Array.isArray(t.history) ? t.history.filter(validDate) : [];
+      t.last = validDate(t.last) ? t.last : null;
+      return t;
+    });
+    c.seeded = true;
+    return c;
+  }
+
+  var LS = 'domace-prace-v1';
+  function loadLocal() { try { var r = localStorage.getItem(LS); if (r) { var o = JSON.parse(r); if (o && Array.isArray(o.tasks)) return sanitize(o); } } catch (e) {} return null; }
+  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+
+  var state = loadLocal();
+  var fresh = !state;
+  if (!state) state = seedState();
+  if (fresh) saveLocal();
+
+  var dbRef = null, writing = false, dirty = false;
+  async function flush() {
+    if (!dbRef) return;
+    if (writing) { dirty = true; return; }
+    writing = true;
+    try {
+      do { dirty = false; await dbRef.set(JSON.parse(JSON.stringify(state))); } while (dirty);
+    } catch (e) { setSync('Uloženie do účtu sa nepodarilo. Zmeny sú zatiaľ len v tomto prehliadači.'); }
+    writing = false;
+  }
+  function persist() { saveLocal(); flush(); render(); }
+  function setSync(txt) { var el = $('#sync'); if (el) el.textContent = txt; }
+
+  async function initDb() {
+    var msg = 'Údaje sú uložené len v tomto prehliadači.';
+    try {
+      if (window.claude && window.claude.use) {
+        var db = await window.claude.use('db');
+        var user = await window.claude.use('user');
+        var id = db && user ? await user.id() : null;
+        if (db && id) {
+          var ref = db.collection('data/users/' + id).doc('state');
+          var snap = await ref.get();
+          if (snap.exists) {
+            var d = snap.data();
+            if (d && Array.isArray(d.tasks)) { state = sanitize(d); saveLocal(); render(); }
+          }
+          dbRef = ref;
+          if (!snap.exists) flush();
+          ref.onSnapshot(function (s) {
+            if (s.metadata.hasPendingWrites || !s.exists) return;
+            var d2 = s.data();
+            if (!d2 || JSON.stringify(d2.tasks) === JSON.stringify(state.tasks)) return;
+            state = sanitize(d2); saveLocal(); render();
+          }, function () {});
+          msg = 'Údaje sa ukladajú do tvojho účtu a zdieľajú medzi zariadeniami.';
+        }
+      }
+    } catch (e) {}
+    setSync(msg);
+  }
+
+  /* ---------- zobrazenie ---------- */
+  var view = 'tasks', filter = null;
+  var now0 = parse(getToday());
+  var cal = { y: now0.y, m: now0.m, sel: getToday() };
+
+  function render() {
+    var t = getToday();
+    $('#todayLabel').textContent = DAYS[dow(t)] + ' ' + parse(t).d + '. ' + MONTHS_GEN[parse(t).m - 1] + ' ' + parse(t).y;
+    $('#viewTasks').hidden = view !== 'tasks';
+    $('#viewCal').hidden = view !== 'cal';
+    $('#tabTasks').setAttribute('aria-current', view === 'tasks' ? 'page' : 'false');
+    $('#tabCal').setAttribute('aria-current', view === 'cal' ? 'page' : 'false');
+    if (view === 'tasks') renderTasks(); else renderCal();
+  }
+
+  function renderTasks() {
+    var list = state.tasks.map(function (t) { return { t: t, s: statusOf(t), d: diff(t.due) }; })
+      .sort(function (a, b) { return a.d - b.d || a.t.name.localeCompare(b.t.name, 'sk'); });
+    var counts = { over: 0, today: 0, soon: 0, ok: 0 };
+    list.forEach(function (x) { counts[x.s]++; });
+    $('#chips').innerHTML = ['over', 'today', 'soon', 'ok'].map(function (k) {
+      return '<button class="chip s-' + k + '" type="button" data-filter="' + k + '" aria-pressed="' + (filter === k) + '"><b>' + counts[k] + '</b><span>' + LABEL[k] + '</span></button>';
+    }).join('');
+    var shown = filter ? list.filter(function (x) { return x.s === filter; }) : list;
+    var html = '';
+    if (!state.tasks.length) {
+      html = '<li class="empty">Zatiaľ tu nie je žiadna úloha. Pridaj prvú tlačidlom Nová úloha.</li>';
+    } else if (!shown.length) {
+      html = '<li class="empty">V skupine „' + LABEL[filter] + '“ teraz nie je žiadna úloha.</li>';
+    } else {
+      html = shown.map(function (x) {
+        var t = x.t, when = rel(x.d) + (Math.abs(x.d) > 1 ? ' · ' + shortDate(t.due) : '');
+        var last = t.last ? 'naposledy ' + rel(diff(t.last)) : 'zatiaľ nezaznamenané';
+        return '<li class="row s-' + x.s + '">' +
+          '<button class="row-main" type="button" data-edit="' + esc(t.id) + '" aria-label="Upraviť: ' + esc(t.name) + '">' +
+          '<span class="name">' + esc(t.name) + '</span>' +
+          '<span class="when"><span class="pill">' + LABEL[x.s] + '</span><span>' + when + '</span></span>' +
+          '<span class="meta">' + everyLabel(t.every, t.unit) + ' · ' + last + '</span></button>' +
+          '<button class="done ' + (x.s === 'ok' ? 'soft' : 'strong') + '" type="button" data-done="' + esc(t.id) + '" aria-label="Hotovo: ' + esc(t.name) + '">' + CHECK + 'Hotovo</button>' + snoozeHtml(t) + '</li>';
+      }).join('');
+    }
+    $('#list').innerHTML = html;
+  }
+
+  function occurrences(endStr) {
+    var map = {}, today = getToday();
+    function add(d, o) { (map[d] || (map[d] = [])).push(o); }
+    state.tasks.forEach(function (t) {
+      add(t.due, { t: t, kind: 'due' });
+      var d = t.due, i = 0;
+      while (i < 400) {
+        d = addInterval(d, t.every, t.unit);
+        if (d > endStr) break;
+        if (d >= today) add(d, { t: t, kind: 'plan' });
+        i++;
+      }
+      t.history.forEach(function (h) { add(h, { t: t, kind: 'hist' }); });
+    });
+    return map;
+  }
+
+  function renderCal() {
+    var first = fmt(cal.y, cal.m, 1);
+    var offset = (dow(first) + 6) % 7;
+    var dim = new Date(Date.UTC(cal.y, cal.m, 0)).getUTCDate();
+    var rows = Math.ceil((offset + dim) / 7);
+    var start = dayNum(first) - offset;
+    var endStr = fromNum(start + rows * 7 - 1);
+    var occ = occurrences(endStr), today = getToday();
+    $('#monthTitle').textContent = MONTHS[cal.m - 1] + ' ' + cal.y;
+    var h = WD.map(function (w) { return '<div class="wd">' + w + '</div>'; }).join('');
+    for (var i = 0; i < rows * 7; i++) {
+      var ds = fromNum(start + i), p = parse(ds), list = occ[ds] || [];
+      var cls = 'cell' + (p.m !== cal.m ? ' out' : '') + (ds === today ? ' today' : '') + (ds === cal.sel ? ' sel' : '');
+      var dots = list.slice(0, 4).map(function (o) {
+        if (o.kind === 'due') return '<i class="dot s-' + statusOf(o.t) + '"></i>';
+        return '<i class="dot ' + o.kind + '"></i>';
+      }).join('');
+      var dueCount = list.filter(function (o) { return o.kind === 'due'; }).length;
+      var label = p.d + '. ' + MONTHS_GEN[p.m - 1] + (dueCount ? ', termíny: ' + dueCount : '');
+      h += '<button class="' + cls + '" type="button" data-date="' + ds + '" aria-label="' + label + '"><span class="num">' + p.d + '</span><span class="dots">' + dots + '</span></button>';
+    }
+    $('#grid').innerHTML = h;
+
+    var sp = parse(cal.sel), items = occ[cal.sel] || [];
+    if (cal.sel > endStr) items = occurrences(cal.sel)[cal.sel] || [];
+    var order = { due: 0, plan: 1, hist: 2 };
+    items = items.slice().sort(function (a, b) { return order[a.kind] - order[b.kind]; });
+    var body;
+    if (!items.length) {
+      body = '<p class="empty" style="padding:8px 0;text-align:left">Na tento deň nie je nič naplánované.</p>';
+    } else {
+      body = '<ul>' + items.map(function (o) {
+        var t = o.t, pill, action = '';
+        if (o.kind === 'due') {
+          var s = statusOf(t);
+          pill = '<span class="pill s-' + s + '">' + (s === 'ok' ? 'Termín' : LABEL[s]) + '</span>';
+          action = '<button class="done strong" type="button" data-done="' + esc(t.id) + '" aria-label="Hotovo: ' + esc(t.name) + '">' + CHECK + 'Hotovo</button>' + snoozeHtml(t);
+        } else if (o.kind === 'plan') {
+          pill = '<span class="pill plain">Plánované (odhad)</span>';
+        } else {
+          pill = '<span class="pill s-ok">Urobené</span>';
+        }
+        return '<li><span class="l"><span class="name">' + esc(t.name) + '</span>' + pill + '</span>' + action + '</li>';
+      }).join('') + '</ul>';
+    }
+    $('#day').innerHTML = '<h3>' + DAYS[dow(cal.sel)] + ' ' + sp.d + '. ' + MONTHS_GEN[sp.m - 1] + '</h3>' + body;
+  }
+
+  /* ---------- akcie ---------- */
+  var toastTimer = null;
+  function showToast(msg, undo) {
+    clearTimeout(toastTimer);
+    var w = $('#toastWrap');
+    w.innerHTML = '<div class="toast"><span>' + esc(msg) + '</span>' + (undo ? '<button type="button" id="undoBtn">Späť</button>' : '') + '</div>';
+    if (undo) $('#undoBtn').onclick = function () { clearTimeout(toastTimer); w.innerHTML = ''; undo(); };
+    toastTimer = setTimeout(function () { w.innerHTML = ''; }, 7000);
+  }
+
+  function markDone(id) {
+    var t = state.tasks.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    var prev = { due: t.due, last: t.last, history: t.history.slice() };
+    var td = getToday();
+    t.last = td;
+    t.due = addInterval(td, t.every, t.unit);
+    if (t.history.indexOf(td) < 0) t.history.push(td);
+    t.history = t.history.slice(-40);
+    persist();
+    showToast(t.name + ': hotovo. Ďalší termín ' + longDate(t.due) + '.', function () { Object.assign(t, prev); persist(); });
+  }
+
+  function snoozeHtml(t) {
+    return '<div class="snooze"><span class="snz-l">Odložiť o</span>' + [1, 3, 7].map(function (n) {
+      var lbl = n === 1 ? '+1 deň' : '+' + n + ' dni';
+      return '<button class="snz" type="button" data-snooze="' + esc(t.id) + '" data-n="' + n + '" aria-label="Odložiť ' + esc(t.name) + ' o ' + n + (n === 1 ? ' deň' : ' dni') + '">' + lbl + '</button>';
+    }).join('') + '</div>';
+  }
+
+  /* Odloží len najbližší termín. Interval opakovania sa nemení. Ak je úloha po termíne, počíta sa od dnes. */
+  function snooze(id, n) {
+    var t = state.tasks.filter(function (x) { return x.id === id; })[0];
+    if (!t || !(n > 0)) return;
+    var prevDue = t.due, td = getToday();
+    t.due = addInterval(t.due > td ? t.due : td, n, 'd');
+    persist();
+    showToast(t.name + ': termín odložený na ' + longDate(t.due) + '.', function () { t.due = prevDue; persist(); });
+  }
+
+  var editing = null, delArmed = false, delTimer = null;
+  function openSheet(id) {
+    var t = id ? state.tasks.filter(function (x) { return x.id === id; })[0] : null;
+    editing = t ? t.id : null;
+    delArmed = false;
+    $('#sheetTitle').textContent = t ? 'Upraviť úlohu' : 'Nová úloha';
+    $('#f-name').value = t ? t.name : '';
+    $('#f-every').value = t ? t.every : 1;
+    $('#f-unit').value = t ? t.unit : 'w';
+    $('#f-due').value = t ? t.due : getToday();
+    $('#formErr').hidden = true;
+    var del = $('#delBtn'); del.hidden = !t; del.textContent = 'Zmazať'; del.classList.remove('armed');
+    $('#scrim').hidden = false;
+    setTimeout(function () { $('#f-name').focus(); }, 30);
+  }
+  function closeSheet() { $('#scrim').hidden = true; editing = null; }
+
+  $('#form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('#f-name').value.trim(), every = parseInt($('#f-every').value, 10), unit = $('#f-unit').value, due = $('#f-due').value || getToday();
+    var err = $('#formErr');
+    if (!name) { err.textContent = 'Napíš názov úlohy.'; err.hidden = false; return; }
+    if (!(every >= 1)) { err.textContent = 'Opakovanie musí byť aspoň 1.'; err.hidden = false; return; }
+    if (!validDate(due)) { err.textContent = 'Zadaj platný dátum termínu.'; err.hidden = false; return; }
+    if (editing) {
+      var t = state.tasks.filter(function (x) { return x.id === editing; })[0];
+      if (t) { t.name = name; t.every = every; t.unit = unit; t.due = due; }
+    } else {
+      state.tasks.push(mk(name, every, unit, due));
+    }
+    closeSheet();
+    persist();
+  });
+  $('#cancelBtn').onclick = closeSheet;
+  $('#scrim').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#scrim').hidden) closeSheet(); });
+  $('#delBtn').onclick = function () {
+    var b = this;
+    if (!delArmed) {
+      delArmed = true; b.textContent = 'Naozaj zmazať?'; b.classList.add('armed');
+      clearTimeout(delTimer);
+      delTimer = setTimeout(function () { delArmed = false; b.textContent = 'Zmazať'; b.classList.remove('armed'); }, 4000);
+      return;
+    }
+    var id = editing, removed = state.tasks.filter(function (x) { return x.id === id; })[0];
+    state.tasks = state.tasks.filter(function (x) { return x.id !== id; });
+    closeSheet(); persist();
+    if (removed) showToast('Úloha „' + removed.name + '“ je zmazaná.', function () { state.tasks.push(removed); persist(); });
+  };
+
+  $('#addBtn').onclick = function () { openSheet(null); };
+  $('#tabTasks').onclick = function () { view = 'tasks'; render(); };
+  $('#tabCal').onclick = function () { view = 'cal'; render(); };
+  $('#prevM').onclick = function () { cal.m--; if (cal.m < 1) { cal.m = 12; cal.y--; } render(); };
+  $('#nextM').onclick = function () { cal.m++; if (cal.m > 12) { cal.m = 1; cal.y++; } render(); };
+  $('#todayBtn').onclick = function () { var p = parse(getToday()); cal = { y: p.y, m: p.m, sel: getToday() }; render(); };
+
+  document.addEventListener('click', function (e) {
+    var sz = e.target.closest('[data-snooze]'); if (sz) { snooze(sz.getAttribute('data-snooze'), parseInt(sz.getAttribute('data-n'), 10)); return; }
+    var d = e.target.closest('[data-done]'); if (d) { markDone(d.getAttribute('data-done')); return; }
+    var ed = e.target.closest('[data-edit]'); if (ed) { openSheet(ed.getAttribute('data-edit')); return; }
+    var f = e.target.closest('[data-filter]'); if (f) { var k = f.getAttribute('data-filter'); filter = filter === k ? null : k; render(); return; }
+    var c = e.target.closest('[data-date]');
+    if (c) { var ds = c.getAttribute('data-date'), p = parse(ds); cal.sel = ds; cal.y = p.y; cal.m = p.m; render(); }
+  });
+
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
+
+  render();
+  initDb();
+})();
+</script>
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }</script>
+</body>
+</html>
